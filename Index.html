@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>نظام الحضور والانصراف</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#667085;--primary:#2563eb;--green:#16a34a;--red:#dc2626;--line:#e5e7eb;--amber:#d97706}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial;color:var(--ink)}
+header{background:#111827;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:2;box-shadow:0 4px 15px #0001}
+.head{max-width:850px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:19px;margin:0}.sub{font-size:12px;color:#cbd5e1;margin-top:4px}
+main{max-width:850px;margin:20px auto;padding:0 13px 35px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 5px 18px #11182708}
+h2{font-size:17px;margin:0 0 14px}h3{font-size:14px;margin:0 0 10px}
+input,button,select{font:inherit;width:100%;border-radius:12px;padding:13px;border:1px solid #d1d5db;margin:6px 0;background:#fff;color:var(--ink)}
+button{border:0;background:var(--primary);color:white;font-weight:700;cursor:pointer;transition:.2s}
+button:hover:not(:disabled){filter:brightness(1.08)}button:active:not(:disabled){transform:scale(.98)}
+button.secondary{background:#e8eefc;color:#1d4ed8}button.green{background:var(--green)}button.red{background:var(--red)}button.gray{background:#475569}button.amber{background:var(--amber)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+small,.muted{color:var(--muted);font-size:12px;line-height:1.7}
+.status{padding:12px;border-radius:12px;background:#eff6ff;color:#1d4ed8;margin:10px 0;font-size:13px;line-height:1.7}
+.status.ok{background:#ecfdf5;color:#047857}.status.err{background:#fef2f2;color:#b91c1c}.status.warn{background:#fffbeb;color:#b45309}
+.pill{display:inline-block;border-radius:30px;padding:5px 10px;font-size:12px;background:#e5e7eb}
+.hidden{display:none!important}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:570px}
+th,td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:#f8fafc;color:#475569;position:sticky;top:0}
+.tablewrap{overflow:auto;max-height:420px}
+.label{font-size:12px;color:#475569;display:block;margin-top:9px}
+footer{text-align:center;color:#94a3b8;font-size:11px;padding:15px}
+#toast{position:fixed;bottom:18px;left:14px;right:14px;max-width:500px;margin:auto;background:#111827;color:white;padding:14px 16px;border-radius:14px;box-shadow:0 8px 30px #0003;z-index:10;display:none}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat>div{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--primary)}
+.stat span{font-size:11px;color:var(--muted)}
+.badge{font-size:10px;padding:2px 7px;border-radius:8px;margin-right:4px}
+.badge.ok{background:#dcfce7;color:#166534}.badge.pending{background:#fef3c7;color:#92400e}
+#netStatus{font-size:11px;padding:3px 9px;border-radius:20px;background:#334155;color:#cbd5e1}
+#netStatus.on{background:#166534;color:#dcfce7}#netStatus.off{background:#991b1b;color:#fee2e2}
+.clock{font-variant-numeric:tabular-nums;font-weight:700;color:#1d4ed8}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{background:#e5e7eb;color:#374151;margin:0}
+.tabs button.active{background:var(--primary);color:#fff}
+@media(min-width:650px){.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .card{margin-bottom:0}}
+</style>
+</head>
+<body>
+<header><div class="head">
+  <div><h1>📍 نظام الحضور والانصراف</h1><div class="sub">تسجيل حضور بالموقع المحدد</div></div>
+  <div style="text-align:left">
+    <div id="netStatus">—</div>
+    <div id="roleBadge" class="pill hidden" style="margin-top:4px">—</div>
+  </div>
+</div></header>
+<main>
+
+<!-- ================= تسجيل الدخول / إنشاء حساب ================= -->
+<section id="loginView" class="card">
+  <div class="tabs">
+    <button id="tabLogin" class="active">تسجيل الدخول</button>
+    <button id="tabSignup">إنشاء حساب جديد</button>
+  </div>
+
+  <!-- دخول -->
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="username" required>
+    <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required>
+    <button type="submit">دخول</button>
+  </form>
+
+  <!-- إنشاء حساب -->
+  <form id="signupForm" class="hidden">
+    <input id="suName" placeholder="الاسم الكامل" autocomplete="name" required>
+    <input id="suEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" required>
+    <input id="suPassword" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="new-password" required>
+    <input id="suPassword2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" required>
+    <button type="submit" class="green">إنشاء الحساب</button>
+    <small>الحساب الجديد بيتعمل كـ "موظف" تلقائيًا. المدير يقدر يشوفه في لوحته.</small>
+  </form>
+
+  <div id="loginMsg" class="status hidden"></div>
+</section>
+
+<!-- ================= الموظف ================= -->
+<section id="employeeView" class="hidden">
+  <div class="card">
+    <h2>أهلًا <span id="employeeName">بك</span> 👋</h2>
+    <div style="text-align:center;margin:8px 0 14px"><span class="clock" id="liveClock">--:--:--</span> <small class="muted">(وقت الجهاز)</small></div>
+    <div class="status" id="employeeStatus">جارٍ تحميل حالة اليوم...</div>
+    <div class="row">
+      <button id="checkIn" class="green">تسجيل الحضور</button>
+      <button id="checkOut" class="red">تسجيل الانصراف</button>
+    </div>
+    <div id="gpsMsg" class="status hidden"></div>
+    <p class="muted">يجب السماح للموقع GPS، والتسجيل متاح فقط داخل نطاق العمل المحدد.</p>
+  </div>
+  <div class="card">
+    <h2>سجل اليوم</h2>
+    <div id="myToday" class="muted">لا توجد بيانات بعد.</div>
+  </div>
+  <div class="card">
+    <h2>آخر 7 أيام</h2>
+    <div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحضور</th><th>الانصراف</th><th>المسافة</th></tr></thead><tbody id="myWeek"><tr><td colspan="4" class="muted">جارٍ التحميل...</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= المدير ================= -->
+<section id="adminView" class="hidden">
+  <div class="two">
+    <div class="card">
+      <h2>لوحة المدير</h2>
+      <div class="stat">
+        <div><b id="statPresent">0</b><span>حاضر اليوم</span></div>
+        <div><b id="statOut">0</b><span>انصرف</span></div>
+        <div><b id="statLate">0</b><span>متأخر</span></div>
+      </div>
+      <div class="row">
+        <button id="refresh" class="secondary">تحديث السجل</button>
+        <button id="notifyBtn" class="gray">تفعيل الإشعارات</button>
+      </div>
+      <button id="exportCsv" class="amber" style="margin-top:6px">⬇️ تصدير CSV لليوم</button>
+
+      <!-- إعداد مكان العمل -->
+      <div class="card" style="margin-top:14px;box-shadow:none;background:#fafbfe">
+        <h2>إعداد مكان العمل</h2>
+        <p class="muted">قف في مكان العمل واضغط تحديد موقعي، ثم احفظ.</p>
+        <button id="locateOffice" class="secondary">📌 تحديد موقع العمل الحالي</button>
+        <label class="label">خط العرض</label><input id="officeLat" inputmode="decimal" placeholder="Latitude">
+        <label class="label">خط الطول</label><input id="officeLng" inputmode="decimal" placeholder="Longitude">
+        <label class="label">نطاق السماح بالمتر</label><input id="radius" type="number" min="20" max="1000" value="100">
+        <button id="saveOffice">حفظ إعدادات الموقع</button>
+        <div id="officeMsg" class="status hidden"></div>
+      </div>
+
+      <!-- إضافة موظف يدويًا (اختياري) -->
+      <div class="card" style="margin-top:14px;box-shadow:none;background:#f0fdf4;border-color:#bbf7d0">
+        <h2>➕ إضافة موظف (اختياري)</h2>
+        <p class="muted">الموظف كمان يقدر ينشئ حسابه بنفسه من صفحة الدخول.</p>
+        <label class="label">اسم الموظف</label>
+        <input id="newEmpName" placeholder="مثال: أحمد محمد">
+        <label class="label">البريد الإلكتروني</label>
+        <input id="newEmpEmail" type="email" placeholder="employee@example.com">
+        <label class="label">كلمة المرور</label>
+        <input id="newEmpPassword" type="password" placeholder="6 أحرف على الأقل">
+        <button id="createEmployeeBtn" class="green">إنشاء الحساب</button>
+        <div id="createEmpMsg" class="status hidden"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>حضور الموظفين</h2>
+      <div class="row">
+        <input id="filterDate" type="date">
+        <button id="todayBtn" class="secondary">عرض اليوم</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>الموظف</th><th>التاريخ</th><th>الحضور</th><th>الانصراف</th><th>المسافة</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="5">لم يتم تحميل السجل.</td></tr></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<div class="card hidden" id="accountBar"><div class="row"><div class="muted" id="accountEmail"></div><button id="logout" class="gray">تسجيل خروج</button></div></div>
+<footer>نسخة مطوّرة • استخدم HTTPS أو localhost لتفعيل GPS</footer>
+</main>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ================== إعدادات Firebase ================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCu5VSQ_j-skwt_exoSM6KaqiFyLwhCYVY",
+  authDomain: "printzone-5b6a0.firebaseapp.com",
+  projectId: "printzone-5b6a0",
+  storageBucket: "printzone-5b6a0.firebasestorage.app",
+  messagingSenderId: "930657420584",
+  appId: "1:930657420584:web:bc4d55d2d9eddb9f42bc1d",
+  measurementId: "G-MJKV8L181M"
+};
+// ⚠️ غيّر ده لإيميل المدير الحقيقي
+const ADMIN_EMAILS = ["admin@example.com"];
+const WORK_START = "09:00";
+/* ====================================================== */
+
+const $ = id => document.getElementById(id);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+let currentUser=null, profile=null, office=null, liveListener=null, notifListener=null;
+const knownKeys = new Set();
+
+const today = () => new Date().toLocaleDateString("en-CA");
+const timeNow = () => new Date().toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+const show = id => $(id).classList.remove("hidden");
+const hide = id => $(id).classList.add("hidden");
+function message(id,text,type=""){ $(id).textContent=text; $(id).className="status "+type; show(id); }
+function toast(text){$("toast").textContent=text;$("toast").style.display="block";clearTimeout(window._t);window._t=setTimeout(()=>$("toast").style.display="none",4500);}
+function isAdmin(u){return u && ADMIN_EMAILS.map(x=>x.toLowerCase()).includes((u.email||"").toLowerCase());}
+function meters(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180;const x=rad(c-a),y=rad(d-b);const z=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return R*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function setView(which){["loginView","employeeView","adminView","accountBar"].forEach(hide);show(which);if(which!=="loginView")show("accountBar");}
+
+/* حالة الاتصال */
+function setNet(online){const el=$("netStatus");el.textContent=online?"🟢 متصل":"🔴 غير متصل";el.className=online?"on":"off";}
+window.addEventListener("online",()=>setNet(true));
+window.addEventListener("offline",()=>setNet(false));
+setNet(navigator.onLine);
+
+/* ساعة حية */
+setInterval(()=>{$("liveClock").textContent=timeNow();},1000);
+
+/* ===== تبويبات الدخول / إنشاء حساب ===== */
+$("tabLogin").onclick=()=>{
+  $("tabLogin").classList.add("active");$("tabSignup").classList.remove("active");
+  show("loginForm");hide("signupForm");hide("loginMsg");
+};
+$("tabSignup").onclick=()=>{
+  $("tabSignup").classList.add("active");$("tabLogin").classList.remove("active");
+  hide("loginForm");show("signupForm");hide("loginMsg");
+};
+
+/* ===== تسجيل الدخول ===== */
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);}
+  catch(err){message("loginMsg","تعذر الدخول: "+friendly(err.code),"err");}
+});
+function friendly(code){return({
+  "auth/invalid-credential":"البريد أو كلمة المرور غير صحيحة.",
+  "auth/user-not-found":"الحساب غير موجود.",
+  "auth/wrong-password":"كلمة المرور غير صحيحة.",
+  "auth/too-many-requests":"محاولات كثيرة، انتظر قليلًا.",
+  "auth/invalid-email":"صيغة البريد غير صحيحة.",
+  "auth/network-request-failed":"تحقق من اتصال الإنترنت.",
+  "auth/email-already-in-use":"البريد مستخدم بالفعل.",
+  "auth/weak-password":"كلمة المرور ضعيفة (6 أحرف على الأقل).",
+  "auth/operation-not-allowed":"تأكد من تفعيل Email/Password في Firebase Console."
+})[code]||"راجع بيانات الدخول والاتصال بالإنترنت.";}
+
+/* ===== إنشاء حساب من صفحة الدخول (الموظف بنفسه) ===== */
+$("signupForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const name=$("suName").value.trim();
+  const email=$("suEmail").value.trim();
+  const p1=$("suPassword").value, p2=$("suPassword2").value;
+  if(!name||!email){message("loginMsg","املأ الاسم والبريد.","err");return;}
+  if(p1.length<6){message("loginMsg","كلمة المرور 6 أحرف على الأقل.","err");return;}
+  if(p1!==p2){message("loginMsg","كلمتا المرور غير متطابقتين.","err");return;}
+  try{
+    // إنشاء الحساب على instance مؤقت عشان لو المدير بيعمل واحد ما يتطردش
+    const tempApp=initializeApp(firebaseConfig,"signup_"+Date.now());
+    const tempAuth=getAuth(tempApp);
+    const cred=await createUserWithEmailAndPassword(tempAuth,email,p1);
+    const uid=cred.user.uid;
+    // حفظ البروفايل في قاعدة البيانات
+    await set(ref(db,"users/"+uid),{
+      name, email, role:"employee", createdAt:Date.now()
+    });
+    await deleteApp(tempApp);
+    message("loginMsg","تم إنشاء الحساب ✅ يمكنك الدخول الآن.","ok");
+    toast("تم إنشاء الحساب");
+    $("suName").value=$("suEmail").value=$("suPassword").value=$("suPassword2").value="";
+    $("tabLogin").click();
+    $("email").value=email;
+  }catch(err){
+    console.error(err);
+    message("loginMsg","فشل إنشاء الحساب: "+friendly(err.code),"err");
+  }
+});
+
+/* ===== حالة المصادقة ===== */
+onAuthStateChanged(auth, async user=>{
+  currentUser=user;
+  if(!user){setView("loginView");hide("roleBadge");return;}
+  $("accountEmail").textContent=user.email||"حساب مسجل";
+  $("roleBadge").textContent=isAdmin(user)?"مدير":"موظف";show("roleBadge");
+  try{
+    const snap=await get(ref(db,"users/"+user.uid));
+    profile=snap.exists()?snap.val():{name:user.email,role:isAdmin(user)?"admin":"employee"};
+    if(isAdmin(user)||profile.role==="admin"){
+      setView("adminView");await loadOffice();watchAttendance();setupAdminNotifications();
+    }else{
+      setView("employeeView");
+      $("employeeName").textContent=profile.name||user.email;
+      await loadOffice();await updateEmployeeState();await loadMyWeek();
+    }
+  }catch(err){
+    console.error("read error:",err);
+    // لو فشلت قراءة البروفايل، خليه موظف افتراضي بدل ما يعلّق
+    if(isAdmin(user)){setView("adminView");await loadOffice();watchAttendance();setupAdminNotifications();}
+    else{setView("employeeView");$("employeeName").textContent=user.email;await loadOffice().catch(()=>{});}
+    toast("تعذر قراءة بعض البيانات. راجع قواعد Firebase.");
+  }
+});
+$("logout").onclick=()=>signOut(auth);
+
+/* ===== إعداد موقع العمل ===== */
+async function loadOffice(){
+  try{
+    const s=await get(ref(db,"settings/office"));
+    office=s.exists()?s.val():null;
+    if(office){$("officeLat").value=office.lat;$("officeLng").value=office.lng;$("radius").value=office.radius||100;}
+  }catch(e){console.warn("office read failed",e);office=null;}
+}
+$("locateOffice").onclick=()=>getPosition(p=>{
+  $("officeLat").value=p.coords.latitude.toFixed(6);
+  $("officeLng").value=p.coords.longitude.toFixed(6);
+  message("officeMsg","تم تحديد موقعك. اضغط حفظ إعدادات الموقع.","ok");
+},e=>message("officeMsg",gpsError(e),"err"));
+
+$("saveOffice").onclick=async()=>{
+  const lat=Number($("officeLat").value),lng=Number($("officeLng").value),radius=Number($("radius").value);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||!radius||radius<20){
+    message("officeMsg","أدخل إحداثيات صحيحة ونطاقًا لا يقل عن 20 مترًا.","err");return;
+  }
+  office={lat,lng,radius,updatedAt:Date.now()};
+  try{await set(ref(db,"settings/office"),office);message("officeMsg","تم حفظ موقع العمل بنجاح.","ok");toast("تم حفظ موقع العمل");}
+  catch(e){message("officeMsg","فشل الحفظ. تحقق من قواعد قاعدة البيانات.","err");}
+};
+
+/* ===== GPS ===== */
+function getPosition(success,failure){
+  if(!navigator.geolocation){failure({code:0});return;}
+  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+function gpsError(e){
+  if(e.code===1)return"لازم تسمح للموقع من إعدادات المتصفح.";
+  if(e.code===2)return"تعذر تحديد الموقع. تأكد من تشغيل GPS.";
+  if(e.code===3)return"تحديد الموقع أخذ وقتًا طويلًا، حاول مرة أخرى.";
+  return"GPS غير متاح. افتح الموقع عبر HTTPS أو localhost.";
+}
+
+/* ===== تسجيل الحضور/الانصراف ===== */
+async function register(kind){
+  if(!office){message("gpsMsg","المدير لم يحدد موقع العمل بعد.","err");return;}
+  if(!navigator.onLine){message("gpsMsg","لا يوجد اتصال إنترنت.","err");return;}
+  const inBtn=$("checkIn"),outBtn=$("checkOut");
+  inBtn.disabled=outBtn.disabled=true;
+  message("gpsMsg","جارٍ التحقق من موقعك...","");
+
+  getPosition(async p=>{
+    const lat=p.coords.latitude,lng=p.coords.longitude;
+    const dist=meters(lat,lng,Number(office.lat),Number(office.lng));
+    if(dist>Number(office.radius)){
+      message("gpsMsg",`أنت خارج نطاق العمل. المسافة التقريبية ${Math.round(dist)} متر.`,"err");
+      inBtn.disabled=outBtn.disabled=false;return;
+    }
+    try{
+      const day=today(),key=currentUser.uid+"_"+day;
+      const s=await get(ref(db,"attendance/"+key));
+      const old=s.exists()?s.val():{};
+      if(kind==="in"&&old.checkIn)message("gpsMsg","تم تسجيل حضورك اليوم بالفعل.","err");
+      else if(kind==="out"&&!old.checkIn)message("gpsMsg","سجل الحضور أولًا.","err");
+      else if(kind==="out"&&old.checkOut)message("gpsMsg","تم تسجيل الانصراف بالفعل.","err");
+      else{
+        const data={uid:currentUser.uid,name:profile.name||currentUser.email,email:currentUser.email,date:day,distance:Math.round(dist),lat,lng};
+        data[kind==="in"?"checkIn":"checkOut"]=timeNow();
+        await update(ref(db,"attendance/"+key),data);
+        message("gpsMsg",kind==="in"?"تم تسجيل الحضور بنجاح ✅":"تم تسجيل الانصراف بنجاح ✅","ok");
+        toast(kind==="in"?"تم تسجيل حضورك":"تم تسجيل انصرافك");
+        await updateEmployeeState();await loadMyWeek();
+      }
+    }catch(err){console.error(err);message("gpsMsg","لم يتم حفظ التسجيل. راجع الاتصال وقواعد Firebase.","err");}
+    inBtn.disabled=outBtn.disabled=false;
+  },e=>{message("gpsMsg",gpsError(e),"err");inBtn.disabled=outBtn.disabled=false;});
+}
+$("checkIn").onclick=()=>register("in");
+$("checkOut").onclick=()=>register("out");
+
+async function updateEmployeeState(){
+  try{
+    const s=await get(ref(db,"attendance/"+currentUser.uid+"_"+today()));
+    const a=s.exists()?s.val():{};
+    $("employeeStatus").textContent=a.checkIn
+      ?(a.checkOut?`تم الحضور ${a.checkIn} والانصراف ${a.checkOut}`:`تم تسجيل الحضور الساعة ${a.checkIn}`)
+      :"لم يتم تسجيل حضورك اليوم.";
+    $("myToday").textContent=a.checkIn
+      ?`الحضور: ${a.checkIn} | الانصراف: ${a.checkOut||"لم يسجل بعد"} | المسافة: ${a.distance??"—"} متر`
+      :"لا توجد تسجيلات اليوم.";
+    $("checkIn").disabled=!!a.checkIn;
+    $("checkOut").disabled=!a.checkIn||!!a.checkOut;
+  }catch(e){console.warn(e);}
+}
+
+async function loadMyWeek(){
+  const tbody=$("myWeek");
+  try{
+    const snap=await get(ref(db,"attendance"));
+    const rows=[];
+    snap.forEach(c=>{const a=c.val();if(a.uid===currentUser.uid)rows.push(a);});
+    rows.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    const week=rows.slice(0,7);
+    tbody.innerHTML=week.length
+      ?week.map(a=>`<tr><td>${escapeHTML(a.date)}</td><td>${escapeHTML(a.checkIn||"—")}</td><td>${escapeHTML(a.checkOut||"—")}</td><td>${a.distance??"—"} م</td></tr>`).join("")
+      :`<tr><td colspan="4" class="muted">لا توجد بيانات بعد.</td></tr>`;
+  }catch(e){tbody.innerHTML=`<tr><td colspan="4" class="muted">تعذر تحميل السجل.</td></tr>`;}
+}
+
+/* ===== لوحة المدير ===== */
+function watchAttendance(){
+  if(liveListener)liveListener();
+  const r=ref(db,"attendance");
+  liveListener=onValue(r,s=>{
+    const filter=$("filterDate").value||today();
+    const arr=[];
+    s.forEach(child=>{const a=child.val();if(a.date===filter)arr.push(a);});
+    arr.sort((a,b)=>(a.checkIn||"").localeCompare(b.checkIn||""));
+
+    $("attendanceRows").innerHTML=arr.length
+      ?arr.map(a=>{
+        const late=a.checkIn&&a.checkIn>WORK_START;
+        const status=a.checkOut
+          ?'<span class="badge ok">مكتمل</span>'
+          :'<span class="badge pending">لم ينصرف</span>';
+        return `<tr><td>${escapeHTML(a.name||a.email||"موظف")} ${late?'<span class="badge pending">متأخر</span>':''}${status}</td>
+          <td>${escapeHTML(a.date||"")}</td><td>${escapeHTML(a.checkIn||"—")}</td>
+          <td>${escapeHTML(a.checkOut||"—")}</td><td>${a.distance??"—"} م</td></tr>`;
+      }).join("")
+      :`<tr><td colspan="5">لا توجد تسجيلات في هذا التاريخ.</td></tr>`;
+
+    const present=arr.length;
+    const out=arr.filter(a=>a.checkOut).length;
+    const late=arr.filter(a=>a.checkIn&&a.checkIn>WORK_START).length;
+    $("statPresent").textContent=present;
+    $("statOut").textContent=out;
+    $("statLate").textContent=late;
+  },e=>toast("تعذر قراءة السجل. راجع قواعد Firebase."));
+}
+
+$("refresh").onclick=()=>{if(currentUser)watchAttendance();};
+$("filterDate").value=today();
+$("todayBtn").onclick=()=>{ $("filterDate").value=today();watchAttendance();};
+
+/* تصدير CSV */
+$("exportCsv").onclick=async()=>{
+  try{
+    const s=await get(ref(db,"attendance"));
+    const filter=$("filterDate").value||today();
+    const rows=[["الاسم","التاريخ","الحضور","الانصراف","المسافة"]];
+    s.forEach(c=>{const a=c.val();if(a.date===filter)rows.push([a.name||a.email,a.date,a.checkIn||"",a.checkOut||"",a.distance??""]);});
+    const csv="\uFEFF"+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=`attendance-${filter}.csv`;a.click();
+    URL.revokeObjectURL(url);toast("تم تصدير الملف");
+  }catch(e){toast("تعذر التصدير");}
+};
+
+/* إشعارات الأدمن */
+$("notifyBtn").onclick=async()=>{
+  if(!("Notification"in window)){toast("المتصفح لا يدعم إشعارات الصفحة.");return;}
+  const permission=await Notification.requestPermission();
+  if(permission==="granted"){new Notification("نظام الحضور",{body:"تم تفعيل إشعارات الحضور على هذا الجهاز."});toast("تم تفعيل الإشعارات");}
+  else toast("لم يتم السماح بالإشعارات.");
+};
+
+function setupAdminNotifications(){
+  if(notifListener)notifListener();
+  notifListener=onValue(ref(db,"attendance"),snap=>{
+    if(!currentUser||!isAdmin(currentUser))return;
+    snap.forEach(child=>{
+      const a=child.val(),key=child.key;
+      if(!knownKeys.has(key)){
+        knownKeys.add(key);
+        if(a.checkIn&&a.date===today()&&Notification.permission==="granted"){
+          new Notification("حضور موظف",{body:`${a.name||a.email||"موظف"} سجل الحضور الساعة ${a.checkIn}`});
+        }
+      }
+    });
+  });
+}
+
+/* ===== إضافة موظف يدويًا من لوحة المدير (اختياري) ===== */
+$("createEmployeeBtn").onclick = async () => {
+  if (!currentUser || !isAdmin(currentUser)) {
+    message("createEmpMsg", "غير مصرح لك بإنشاء حسابات.", "err"); return;
+  }
+  const name = $("newEmpName").value.trim();
+  const email = $("newEmpEmail").value.trim();
+  const password = $("newEmpPassword").value;
+  if (!name || !email || password.length < 6) {
+    message("createEmpMsg", "املأ كل الحقول وكلمة المرور 6 أحرف على الأقل.", "err"); return;
+  }
+  $("createEmployeeBtn").disabled = true;
+  message("createEmpMsg", "جارٍ إنشاء الحساب...", "");
+  let tempApp = null;
+  try {
+    tempApp = initializeApp(firebaseConfig, "tempUserCreator_" + Date.now());
+    const tempAuth = getAuth(tempApp);
+    const cred = await createUserWithEmailAndPassword(tempAuth, email, password);
+    await set(ref(db, "users/" + cred.user.uid), {
+      name, email, role: "employee", createdAt: Date.now()
+    });
+    message("createEmpMsg", `تم إنشاء حساب ${name} بنجاح ✅`, "ok");
+    toast("تم إنشاء الموظف");
+    $("newEmpName").value = ""; $("newEmpEmail").value = ""; $("newEmpPassword").value = "";
+  } catch (err) {
+    console.error(err);
+    message("createEmpMsg", "فشل إنشاء الحساب: " + friendly(err.code), "err");
+  } finally {
+    if (tempApp) { try { await deleteApp(tempApp); } catch (e) {} }
+    $("createEmployeeBtn").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
